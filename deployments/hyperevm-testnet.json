@@ -1,0 +1,52 @@
+{
+  "network": "HyperEVM Testnet",
+  "chainId": 998,
+  "commit": "fcef4e1625f860d242a6560ecaa96d5ee1e9493d",
+  "deployer": "0x7da2987C551B6d075B57C58fCB392DE38CFb3E4F",
+  "deployedAt": "2026-12-01T05:14:00.951Z",
+  "contracts": {
+    "MirrorVaultImplementation": "0xEcF3857b307a455C6877d3565E5c36536996E771",
+    "ElquiFactory": "0xd2ED616be2c63A240AeCc581df00C409d79dA8FA"
+  },
+  "settings": {
+    "usdc": "0x2B3370eE501B4a559b57D449569354196457D8Ab",
+    "coreDepositWallet": "0x1C3e39199341ae44615ae9197b07C7bB95123fFF",
+    "testBridge": true,
+    "seedTargetWei": "50000000000000000",
+    "guardian": "0x7da2987C551B6d075B57C58fCB392DE38CFb3E4F",
+    "defaultDepositCapUsdc": "1000.0",
+    "exitFeeBps": 30,
+    "maxLeverage": 5,
+    "allowedMarkets": {
+      "BTC": 3,
+      "ETH": 4
+    }
+  },
+  "previous": [
+    {
+      "ElquiFactory": "0xC83Ee54b712b5Ad4492566315D4ee22bD545Bd61",
+      "MirrorVaultImplementation": "0xa9CCe374D907a33CA6A82cA3822A1A638B673835",
+      "note": "Fuzzing fixes F1 and F3 (commit c6307fe), before the second review fixes R1, R2 and R6. The fuzzing-fix run and the app wallet test of 2026-12-01 used it."
+    },
+    {
+      "ElquiFactory": "0x2eaf19530102Db931fdA7e0105af0216E32234e8",
+      "MirrorVaultImplementation": "0xbaf71a5e4a564A82e953060058A178d1E2C97a28",
+      "note": "Security fixes (commit 46fbf70), before the fuzzing fixes F1 and F3. The security-fix run and the Safe guardian rehearsal of 2026-11-30 used it."
+    },
+    {
+      "ElquiFactory": "0x1d59Df4D8aaece19aBf6B70B2Bc10A02d85dB75b",
+      "MirrorVaultImplementation": "0x2B90f89C3e62E91E4bBD60deE705CDf615133b4C",
+      "note": "Exit fee 0.3% and leverage limit 5x, before the security fixes. The exit fee and leverage run of 2026-11-30 used it."
+    },
+    {
+      "ElquiFactory": "0x7FbB97224BD2A701b867f9c69e92902D915b4131",
+      "MirrorVaultImplementation": "0x5Bc4e69665Fda33b816c3fd0ACfc89ecDAd83e1c",
+      "note": "Deposit cap, no exit fee or leverage limit. Scenarios 4 and 5 and the keeper run of 2026-11-30 used it."
+    },
+    {
+      "ElquiFactory": "0x55643c41bFD9021f25792b9abf9b033482f67CE6",
+      "MirrorVaultImplementation": "0x4Ac04E76681309c67C95F797748b65f249Ee3384",
+      "note": "Before the deposit cap. Runs 1-2 and scenarios 1-3 of 2026-11-30 used it."
+    }
+  ]
+}

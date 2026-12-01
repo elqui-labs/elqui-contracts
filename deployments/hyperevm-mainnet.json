@@ -1,0 +1,25 @@
+{
+  "network": "HyperEVM",
+  "chainId": 999,
+  "commit": "5013c76909dfe1372190303f3e83fc47bd1ca60b",
+  "deployer": "0x840beCA6B4F24F7966e846787E27cb70aB84C2F8",
+  "deployedAt": "2026-12-01T09:27:03.515Z",
+  "contracts": {
+    "MirrorVaultImplementation": "0xE86E482E0D2176ba23EA00e571740c787A1249eb",
+    "ElquiFactory": "0x1B4AEE7bDBdAab6eb9f0AE542FcbC7B6Aa02906e"
+  },
+  "settings": {
+    "usdc": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+    "coreDepositWallet": "0x6B9E773128f453f5c2C60935Ee2DE2CBc5390A24",
+    "testBridge": false,
+    "seedTargetWei": "50000000000000000",
+    "guardian": "0xA1B05b811327fA4a65B9516380B2f26BEEd1b8af",
+    "defaultDepositCapUsdc": "100.0",
+    "exitFeeBps": 30,
+    "maxLeverage": 5,
+    "allowedMarkets": {
+      "BTC": 0,
+      "ETH": 1
+    }
+  }
+}

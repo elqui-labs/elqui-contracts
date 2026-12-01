@@ -1,0 +1,161 @@
+# Contracts
+
+> **Testnet draft. Deployed on HyperEVM testnet only; not audited. An internal [security review](SECURITY-REVIEW.md) found issues that are still open.** The contracts below are tested against simulated HyperCore precompiles and end to end on testnet with a funded vault (see [Confirmed on testnet](#confirmed-on-testnet-with-a-funded-vault)). A few items are still open (listed under [Not yet confirmed](#not-yet-confirmed)). Deployed addresses go in [deployments/](../deployments/), never only here.
+
+## What exists
+
+| Contract | Role |
+|---|---|
+| [`ElquiFactory`](../contracts/ElquiFactory.sol) | Creates one token per trader and level (`k` from −3 to +3, not 0). Each token is a cheap clone of one `MirrorVault` implementation. Keeps the trader-and-level index. |
+| [`MirrorVault`](../contracts/MirrorVault.sol) | One token. An ERC-20 whose shares are claims on a HyperCore perp account that holds the trader's book at `k` times the trader's exposure per dollar. |
+| [`HyperCore`](../contracts/hypercore/HyperCore.sol) | Library: reads HyperCore through HyperEVM precompiles and sends HyperCore actions through CoreWriter. |
+
+Still planned: head-to-head pairs, baskets, and points accounting beyond the per-seeder record.
+
+## How a token works
+
+1. **Create.** Anyone calls `factory.create(trader, k, "TICKER")`. It checks the wallet exists on HyperCore and makes the token `$TICKER+2`, `$TICKER-1`, and so on. One token per trader and level.
+2. **Seed.** The token stays closed until `seedTarget` HYPE (1 by default) is sent with `seed()`. The HYPE goes to the vault's HyperCore account, where it creates the account and pays HyperCore's fee for sending USDC back to HyperEVM. **The seed is not collateral and is not paid back.** Each seeder's amount is recorded for points.
+3. **Deposit and redeem are requests.** `deposit(usdc)` and `requestRedeem(shares)` queue into the current epoch. Nothing is priced yet.
+4. **Settle.** Anyone calls `settle()`. It reads the vault's value from HyperCore at that moment and prices every request in the epoch at the same net asset value. Nobody can buy or sell at a stale price. Then:
+   - redemptions are paid from the same epoch's deposits first;
+   - leftover USDC moves to the vault's HyperCore perp account;
+   - if redemptions need more, `pullFromCore()` brings it back once the margin is free.
+5. **Claim.** `claimShares(epoch)` and `claimUsdc(epoch)` pay out what was settled.
+   - **Full exit.** If a settle burns every share (or leaves less than one share, or shares worth under $1), nobody is left to absorb the cost of closing the book after that price was fixed. The vault winds down instead:
+     - it stops mirroring and closes every position (reduce-only, allowed under $10 and while paused);
+     - `pullFromCore()` brings back everything withdrawable;
+     - once the HyperCore account holds no position and under $1, and 60 seconds have passed, anyone calls `finishWindDown()`.
+
+     The last redeemers then share exactly what came back, after fees and any price move. Any sliver of shares left behind gets nothing. If what came back doesn't even cover earlier redemptions still owed, the vault ends as a dead one (below) and every earlier redeemer gets the same share. No deposits are taken while winding down. Afterwards the vault reopens at 1:1.
+6. **Mirror.** Anyone calls `rebalance(asset)`. The vault reads the trader's position and account value, computes its own target (trader size × `k` × vault equity ÷ trader equity, capped at the factory's leverage limit or the market's maximum, whichever is lower), and sends one IOC order 1% through the mark price. It only trades when the gap is at least 1% of the vault's equity, except to close a position. Markets off the factory's allowed list have a target of zero. The target comes from on-chain reads, so the caller can't steer it. Equity owed to redeemers is left out, so rebalancing shrinks the book before `pullFromCore()`.
+
+Net asset value = Core perp account value + Core spot USDC + USDC on the contract that isn't waiting to be minted − USDC owed to settled redemptions.
+
+## Answers to the open design questions
+
+| Question | Answer in this draft |
+|---|---|
+| Reading the trader's book | On-chain, from the position and account-margin precompiles. No operator report. |
+| Placing orders | CoreWriter limit orders, IOC. HyperCore runs them a few seconds after the EVM transaction. |
+| Net asset value | The vault's own HyperCore account value, read when `settle()` runs. Requests are priced forward, at the next settle. |
+| Leveraged and short tokens | Each level is its own vault, sized at `k` times the trader's exposure per dollar of equity. Short tokens hold the opposite side. Rebalancing is per market, whenever anyone calls it. |
+| Liquidation | If a settle finds the vault owes more than it holds (`nav() < 0`) with shares outstanding, and a minute has passed since the last transfer (so money still on its way isn't mistaken for a loss), it is marked dead: that epoch's deposits are set aside and returned in full, shares are worth nothing, and no new deposits are taken. Like a wind-down it closes every position and brings everything back. Then `finishDeath()` sets one ratio, what came back over what is owed, and every earlier redeemer is paid that share of their claim. At a value of exactly zero it stays alive and prices new deposits at $0.000001 a share. |
+| Governance | A guardian address (the deployer by default) can pause a vault: no deposits, rebalancing or moves to HyperCore. Redemption requests, settling, claims and `pullFromCore()` keep working. Nothing is upgradeable. On mainnet the guardian should be a Safe multisig (Safe v1.4.1 is already deployed on HyperEVM); `setGuardian` hands the role over, rehearsed on testnet with `scripts/safe-guardian-testnet.js`. |
+| Exit fee | Each redemption leaves `exitFeeBps` of its value in the vault (0.3% by default, at most 1%, set by the guardian). Shrinking the book after a redemption costs fees and spread, and the fee is there so the holders who stay don't pay for someone else's exit. A full exit charges no fee: the last redeemers get everything that came back. |
+| Leverage limit | No vault takes on more than `maxLeverage` (5× by default, 1× to 20×, set by the guardian), even if `k` times the trader's leverage is higher. Above the limit a token stops tracking `k` exactly. The market's own maximum still applies when it is lower. |
+| Allowed markets | The factory holds a list of perp markets vaults may hold, set at deploy (`ALLOWED_MARKETS`, BTC and ETH by default) and changed by the guardian with `setAssetAllowed`. In a thin market a vault's value and orders are easy to push around, so a vault ignores every other market and closes what it holds there. |
+| Deposit cap | Each vault refuses a deposit that would take its value plus queued deposits past its cap (`room()` shows what is left; the revert is `CapReached(room)`). The factory holds one default cap, set at deploy (`DEPOSIT_CAP`, 1,000 USDC by default), and the guardian can change it or give one vault its own cap. A cap never forces anyone out: if the book gains past the cap, deposits stop and redemptions carry on. |
+
+## Timing guards
+
+HyperCore applies actions a few seconds after the EVM transaction, and precompiles show HyperCore state as of the block.
+
+- After money moves between HyperEVM and HyperCore, the vault refuses to settle, rebalance or move money for `SETTLE_DELAY` (10 s), so it never counts funds twice or not at all.
+- Orders in the same market wait `ORDER_COOLDOWN` (15 s), so a second call can't stack an order on one that hasn't filled yet.
+- Orders under $11 are skipped (HyperCore's minimum is $10), except a reduce-only order that closes the position.
+- Orders under 1% of the vault's equity are skipped too (`REBALANCE_BAND_BPS`), so nobody can make a large vault pay fees on every small drift. Closing is exempt.
+- Under $1 (`DUST`) counts as nothing: `sweepSpot()` and `pullFromCore()` won't move it (unless it is exactly what is still owed), and it doesn't stop a wind-down from finishing. Nobody can keep resetting `SETTLE_DELAY` with dust.
+
+## Units (checked on testnet)
+
+`npm run probe:core` compares the precompiles with Hyperliquid's info API for a live account:
+
+| Value | Unit |
+|---|---|
+| Account value, withdrawable, entry notional | USD × 10⁶ |
+| Position size `szi` | coin × 10^szDecimals |
+| Mark price | USD × 10^(6 − szDecimals) |
+| Core spot USDC | USDC × 10⁸ |
+| HyperEVM USDC (`0x2B33…D8Ab`) | 6 decimals |
+| An address with no HyperCore account | All reads return 0, no revert |
+
+USDC enters HyperCore through its linked contract, the CoreDepositWallet (`0x0B80…C206` on testnet), with `deposit(amount, 0)` to land in the perp account.
+
+## Confirmed on testnet with a funded vault
+
+`npm run e2e:testnet` ran this sequence on 2026-11-30, and every step passed ([transactions](../deployments/testnet-e2e-2026-11-30.md)):
+
+1. create → seed → deposit → settle → claim;
+2. rebalance;
+3. redeem half → rebalance down → `pullFromCore()` → claim;
+4. redeem the rest → wind-down → `finishWindDown()` → claim.
+
+What it confirmed:
+
+- Order price and size are sent as value × 10⁸ (a BTC short filled at the vault's target size).
+- Reduce-only orders shrink the position and close it completely.
+- A full exit completes, with or without open positions. The last redeemer is paid what actually came back.
+- `usdClassTransfer` takes USD × 10⁶.
+- `sendAsset` of USDC to `0x2000…0000` delivers it back to the vault on HyperEVM. It cost about 0.00002 HYPE from the seed.
+- Activating a vault's HyperCore account with the seed costs about 0.006 HYPE, so a 0.1 HYPE seed is enough on testnet.
+- New vault accounts trade at HyperCore's default 20× cross leverage.
+
+`npm run e2e:scenarios` then ran five scenarios, and each passed (same page):
+
+1. A short token (`k = -1`) held the opposite side and a 2x token (`k = +2`) held 1.99× the exposure per dollar.
+2. A deposit and a redemption in one epoch were priced at the same net asset value, and the deposit paid the redemption without a trip to HyperCore.
+3. While paused, deposits and rebalancing were refused; redemptions, the wind-down and claims still worked, and the last redeemers were paid pro rata.
+4. A reduce-only close of $6.59, under HyperCore's $10 minimum, went through. The keeper ran this wind-down by itself.
+5. The guardian lowered one vault's cap, a larger deposit was refused with `CapReached`, and a non-guardian couldn't change it.
+
+## Keeper
+
+Every vault call is permissionless, but somebody has to make them. [`scripts/keeper.js`](../scripts/keeper.js) (`npm run keeper`) walks the factory's vaults on a loop. For each open one it:
+
+1. settles the current epoch if it has requests;
+2. moves $1 or more stranded on the Core spot account back to perp (a wind-down can't finish while it is there), brings USDC back when redeemers are owed more than the vault holds, or everything while winding down or dead, and warns when the vault's HYPE seed, which pays for each transfer home, runs low;
+3. finishes a wind-down, or a dead vault's payout (`finishDeath()`), once the HyperCore account is empty;
+4. rebalances every market the trader or the vault holds.
+
+Each call is simulated first and only sent if it would go through. HyperCore silently rejects orders priced too far from the oracle, so the keeper skips a market whose mark is more than 0.5% from its oracle, and backs off a market whose last order didn't change the position. `DRY_RUN=1` logs without sending; mainnet needs `ALLOW_MAINNET=1`. The keeper wallet only pays gas and can't move anyone's funds.
+
+## Who pays for closing after a redemption
+
+A redemption is priced at the settle, then the book is shrunk. The trading cost of that reduction (fees and the spread on an IOC order) falls on the holders who stay, not on the one who left. It is small per trade: in scenario 4 it came to 0.22 USDC, about 0.12% of the $187.51 closed after the settle, including any price move in between. But it scales with leverage and with the share of the vault leaving. In scenario 4 the token ran at about 15.6× (a 7.7× trader at `k = +2`), and 96% of the shares left at once. The remaining holder got 0.50 USDC a share against the first redeemer's 0.99, and 0.43 USDC of the first redemption stayed unpaid. The remaining position held that margin, and shrinking it further would have been an order under $11. The wind-down paid it in full.
+
+Two settings now limit this. The exit fee (0.3% by default) stays in the vault, so the redeemer pays roughly what shrinking the book costs. The leverage limit (5× by default) keeps that cost and the stranded margin small. At 5×, a reduction costing 0.07% of its size (HyperCore's base taker fee plus a tight spread) is 0.35% of the equity redeemed, close to the fee. Both defaults are a starting point. Check them against real fills in the mainnet canary before raising the deposit cap.
+
+## Testnet deposit limitation
+
+On testnet, Circle's CoreDepositWallet only credits recipients that have signed a HyperCore transaction themselves. Circle's docs describe it as a testnet-only recipient restriction where transfers "fail silently". A contract can never sign, so every vault deposit is dropped and the USDC stays with the deposit wallet. HyperCore sends from one contract to another work, so testnet runs use [`TestnetBridge`](../contracts/test/TestnetBridge.sol). It has the same `deposit(amount, dex)` interface and pays out of a USDC float the bridge holds on HyperCore (`scripts/deploy-test-bridge.js`, then deploy with `DEPOSIT_WALLET=<bridge>`). Mainnet shows no such filter: every deposit in a three-hour sample was credited. Confirm it on mainnet with a small deposit before opening tokens there.
+
+## Not yet confirmed
+
+- Deposits from a vault contract through the real CoreDepositWallet on mainnet.
+- The keeper over hours or days, with many vaults and a trader who keeps trading.
+
+## Deploying to mainnet
+
+[`scripts/deploy-mainnet.js`](../scripts/deploy-mainnet.js) previews by default and sends nothing. It deploys only with `CONFIRM_MAINNET=deploy`, and only if every check passes:
+
+- the contracts are committed, and their commit is recorded;
+- deposits go to the real CoreDepositWallet (`0x6B9E…0A24`, HyperCore's linked contract for USDC), whose `token()` is USDC `0xb883…630f`. There is no override, so a TestnetBridge can't reach mainnet;
+- `GUARDIAN` is a Safe that needs at least `MIN_SIGNERS` (2) signatures;
+- the deployer is a fresh wallet: not the guardian, not the testnet deployer, holding HYPE for gas;
+- each market in `ALLOWED_MARKETS` exists and isn't delisted. Indices differ from testnet (mainnet BTC 0, ETH 1);
+- `deployments/hyperevm-mainnet.json` doesn't exist yet.
+
+After deploying it reads every setting back from the factory before writing the record. Defaults are for a first canary: 100 USDC cap per vault, 0.3% exit fee, 5× leverage limit, BTC and ETH.
+
+```sh
+npx hardhat run scripts/deploy-mainnet.js --network hyperevm                    # preview
+node scripts/use-big-blocks.js on mainnet
+CONFIRM_MAINNET=deploy GUARDIAN=0x<Safe> npx hardhat run scripts/deploy-mainnet.js --network hyperevm
+node scripts/use-big-blocks.js off mainnet
+```
+
+Then anyone can check the deployment against this repository, without a key: `npm run verify:mainnet` (or `verify:testnet`). It compares the code at each address with what this checkout compiles to, the factory's settings with the record, and every token with a plain clone of the implementation, and on mainnet checks the deposit route and the Safe.
+
+## Deploying to testnet
+
+You need a fresh wallet that holds a little testnet HYPE on HyperEVM and has held funds on HyperCore (needed for the big-blocks switch).
+
+```sh
+# put DEPLOYER_KEY in .env (git-ignored), then:
+npm run bigblocks -- on          # the implementation needs a 30M-gas big block
+npm run deploy:testnet           # writes deployments/hyperevm-testnet.json
+npm run bigblocks -- off         # back to fast small blocks
+```
+
+Creating tokens, seeding, depositing and rebalancing all fit in small blocks.

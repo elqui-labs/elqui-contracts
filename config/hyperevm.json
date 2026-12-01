@@ -1,0 +1,20 @@
+{
+  "mainnet": {
+    "name": "HyperEVM",
+    "chainId": 999,
+    "rpc": "https://rpc.hyperliquid.xyz/evm",
+    "api": "https://api.hyperliquid.xyz",
+    "nativeToken": "HYPE",
+    "usdc": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+    "coreDepositWallet": "0x6B9E773128f453f5c2C60935Ee2DE2CBc5390A24"
+  },
+  "testnet": {
+    "name": "HyperEVM Testnet",
+    "chainId": 998,
+    "rpc": "https://rpc.hyperliquid-testnet.xyz/evm",
+    "api": "https://api.hyperliquid-testnet.xyz",
+    "nativeToken": "HYPE",
+    "usdc": "0x2B3370eE501B4a559b57D449569354196457D8Ab",
+    "coreDepositWallet": "0x0B80659a4076E9E93C7DbE0f10675A16a3e5C206"
+  }
+}

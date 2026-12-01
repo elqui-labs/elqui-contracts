@@ -1,0 +1,27 @@
+{
+  "name": "elqui-contracts",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ELQUI smart contracts on HyperEVM: tokens that mirror a Hyperliquid trader's perp book.",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "check:network": "node scripts/check-network.js",
+    "deploy:testnet": "hardhat run scripts/deploy-testnet.js --network hyperevmTestnet",
+    "deploy:mainnet": "hardhat run scripts/deploy-mainnet.js --network hyperevm",
+    "verify:testnet": "hardhat run scripts/verify-deployment.js --network hyperevmTestnet",
+    "verify:mainnet": "hardhat run scripts/verify-deployment.js --network hyperevm",
+    "keeper": "hardhat run scripts/keeper.js --network hyperevmTestnet",
+    "keeper:mainnet": "hardhat run scripts/keeper.js --network hyperevm"
+  },
+  "devDependencies": {
+    "@msgpack/msgpack": "3.0.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "5.1.0",
+    "hardhat": "^2.30.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
