@@ -76,7 +76,7 @@ Use a separate key with a little HYPE (`KEEPER_KEY`). It holds no funds and has 
 
 ## 5. The site
 
-`elqui.app` is the mainnet site and never mentions the testnet; `testnet.elqui.app` keeps the test contracts and the faucet. Both come from one build, and the host decides which network a visitor gets (`web/src/app/site.js`).
+`elqui.io` is the mainnet site and never mentions the testnet; `testnet.elqui.io` keeps the test contracts and the faucet. Both come from one build, and the host decides which network a visitor gets (`web/src/app/site.js`).
 
 The main site's Tokens tab reads its factory from `deployments/hyperevm-mainnet.json`, which the deploy in step 2 writes. Until that file exists the tab lists no tokens. After the deploy, rebuild and send the site (`npm run build:web`, or `push.ps1` on the VPS); a running dev server needs a restart to see the new file.
 
