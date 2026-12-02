@@ -2,31 +2,10 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 
-const { BTC, usd, actions, deploy } = require("./helpers");
+const { BTC, usd, actions, deployBaskets } = require("./helpers");
 
-// Baskets: a BasketFactory on top of the ElquiFactory, and BasketVaults that hold several traders'
-// books at fixed weights. Everything but the target size is MirrorVault's code, tested in vault.test.js.
-async function deployBaskets() {
-  const base = await deploy();
-  const { hc, factory } = base;
-  const impl = await (await ethers.getContractFactory("BasketVault")).deploy();
-  const baskets = await (await ethers.getContractFactory("BasketFactory")).deploy(await factory.getAddress(), await impl.getAddress());
-
-  // Three more traders on HyperCore, sorted so lists can be passed in order.
-  const ws = [base.trader, ...Array.from({ length: 11 }, () => ethers.Wallet.createRandom().address)];
-  for (const w of ws) await hc.exists.setExists(w, true);
-  const sorted = ws.sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
-  const [a, b, c] = sorted;
-  await hc.margin.setAccountValue(a, usd(1000));
-  await hc.margin.setAccountValue(b, usd(500));
-  await hc.margin.setAccountValue(c, usd(2000));
-
-  async function basket(traders, weights, ticker = "DUO") {
-    await baskets.create(traders, weights, ticker);
-    return ethers.getContractAt("BasketVault", await baskets.allVaults((await baskets.vaultCount()) - 1n));
-  }
-  return { ...base, bimpl: impl, baskets, sorted, a, b, c, basket };
-}
+// BasketVaults hold several traders' books at fixed weights. Everything but the target size is
+// MirrorVault's code, tested in vault.test.js; invariants.test.js fuzzes both.
 
 describe("BasketFactory", () => {
   it("creates a basket with its traders and weights fixed, and a readable symbol", async () => {

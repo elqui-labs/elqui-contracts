@@ -9,7 +9,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
-const { BTC, usd, actions, deploy } = require("./helpers");
+const { BTC, usd, actions, deploy, deployBaskets } = require("./helpers");
 
 const RUNS = Number(process.env.FUZZ_RUNS || 12);
 const STEPS = Number(process.env.FUZZ_STEPS || 60);
@@ -47,13 +47,27 @@ async function tryCall(fn) {
   }
 }
 
-async function run(seed) {
+// kind: "token" fuzzes a MirrorVault, "basket" a BasketVault holding 2 to 10 traders. Everything below
+// applies to both.
+async function run(seed, kind) {
   const R = rng(seed);
-  const f = await loadFixture(deploy);
+  const f = await loadFixture(kind === "basket" ? deployBaskets : deploy);
   const { hc, usdc, wallet, alice, bob, stranger: mallory } = f;
   const carol = (await ethers.getSigners())[4];
   const users = [alice, bob, carol, mallory];
-  const v = await f.vaultFor(R.pick([1, 2, -1, 3]));
+  let v;
+  if (kind === "basket") {
+    const n = R.int(2, 10);
+    const weights = Array(n).fill(100);
+    for (let left = 10_000 - 100 * n; left > 0;) {
+      const add = Math.min(left, R.int(1, 2000));
+      weights[R.int(0, n - 1)] += add;
+      left -= add;
+    }
+    v = await f.basket(f.sorted.slice(0, n), weights);
+  } else {
+    v = await f.vaultFor(R.pick([1, 2, -1, 3]));
+  }
   const va = await v.getAddress();
   await f.openVault(v);
   for (const u of users) {
@@ -316,15 +330,53 @@ async function run(seed) {
 describe("Invariant fuzzing", function () {
   this.timeout(0);
   const seeds = process.env.FUZZ_SEED ? [Number(process.env.FUZZ_SEED)] : Array.from({ length: RUNS }, (_, i) => Number(process.env.FUZZ_BASE || 1000) + i);
-  it(`keeps its books and lets everyone out (${seeds.length} runs of ${STEPS} steps)`, async () => {
-    let dead = 0;
-    let claims = 0;
+  for (const kind of ["token", "basket"]) {
+    it(`${kind}: keeps its books and lets everyone out (${seeds.length} runs of ${STEPS} steps)`, async () => {
+      leftOnCore.length = 0;
+      let dead = 0;
+      let claims = 0;
+      for (const s of seeds) {
+        const r = await run(s, kind);
+        if (r.dead) dead++;
+        claims += r.claims;
+      }
+      console.log(`      ${seeds.length} runs, ${claims} claims, ${dead} ended with the vault dead`);
+      if (leftOnCore.length) console.log(`      ${leftOnCore.length} left dust on HyperCore, at most ${Number(leftOnCore.reduce((m, x) => (x > m ? x : m), 0n)) / 1e6} USDC`);
+    });
+  }
+
+  // The basket's own arithmetic: random traders, weights, books and vault values against the same sum
+  // done here in exact integers. Wiped-out traders, huge positions and a tiny leverage limit included.
+  it(`basket: targetSize is the weighted sum, inside the leverage limit (${seeds.length * 20} random books)`, async () => {
     for (const s of seeds) {
-      const r = await run(s);
-      if (r.dead) dead++;
-      claims += r.claims;
+      const R = rng(s);
+      const f = await loadFixture(deployBaskets);
+      const n = R.int(2, 10);
+      const weights = Array(n).fill(100);
+      weights[R.int(0, n - 1)] += 10_000 - 100 * n;
+      const traders = f.sorted.slice(0, n);
+      const v = await f.basket(traders, weights);
+      const va = await v.getAddress();
+      await f.openVault(v);
+      for (let i = 0; i < 20; i++) {
+        const lev = R.int(1, 20);
+        await f.factory.setMaxLeverage(lev);
+        const mark = R.int(1, 2_000_000);
+        await f.hc.mark.setMark(BTC, mark);
+        const eq = R.next() < 0.1 ? 0n : BigInt(R.int(1, 1_000_000)) * BigInt(R.pick([1, 1000, 1_000_000]));
+        await f.hc.margin.setAccountValue(va, eq);
+        let sum = 0n;
+        for (const [j, t] of traders.entries()) {
+          const av = R.next() < 0.15 ? -BigInt(R.int(0, 1_000_000)) : BigInt(R.int(1, 1_000_000)) * BigInt(R.pick([1, 1000, 1_000_000]));
+          const szi = R.next() < 0.2 ? 0n : BigInt(R.int(-1_000_000, 1_000_000)) * BigInt(R.pick([1, 1000, 1_000_000_000_000]));
+          await f.hc.margin.setAccountValue(t, av);
+          await f.hc.pos.setPosition(t, BTC, szi);
+          if (av > 0n) sum += (szi * BigInt(weights[j]) * eq) / (av * 10_000n); // BigInt and Solidity both round toward zero
+        }
+        const cap = (eq * BigInt(lev)) / BigInt(mark); // the market allows 40x, above every limit here
+        const want = eq === 0n ? 0n : sum > cap ? cap : sum < -cap ? -cap : sum;
+        expect((await v.targetSize(BTC)).target, `seed ${s}, book ${i}`).to.equal(want);
+      }
     }
-    console.log(`      ${seeds.length} runs, ${claims} claims, ${dead} ended with the vault dead`);
-    if (leftOnCore.length) console.log(`      ${leftOnCore.length} left dust on HyperCore, at most ${Number(leftOnCore.reduce((m, x) => (x > m ? x : m), 0n)) / 1e6} USDC`);
   });
 });
