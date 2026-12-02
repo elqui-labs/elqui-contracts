@@ -4,12 +4,12 @@
 //
 // Every tick it walks the factory's vaults, and the basket factory's if there is one, and for each open one:
 //   1. settles the current epoch if it has requests;
-//   2. moves USDC stranded on the Core spot account back to perp, brings USDC back from HyperCore
-//      when redeemers are owed more than the vault holds, or
-//      everything while it winds down or is dead, and warns when the vault's HYPE seed, which pays
-//      HyperCore's fee for each of these transfers, is running low;
-//   3. finishes a wind-down, or a dead vault's payout, once the HyperCore account is empty;
-//   4. rebalances every market the trader (every trader, in a basket) or the vault holds.
+//   2. moves USDC stranded on the Core spot account back to perp;
+//   3. rebalances every market the trader (every trader, in a basket) or the vault holds;
+//   4. brings USDC back from HyperCore when redeemers are owed more than the vault holds, or
+//      everything, once its positions are closed, while it winds down or is dead, and warns when the
+//      vault's HYPE seed, which pays HyperCore's fee for each of these transfers, is running low;
+//   5. finishes a wind-down, or a dead vault's payout, once the HyperCore account is empty.
 // Each call is simulated first and only sent if it would go through, so a call the vault refuses
 // (nothing to do, money in flight, order cooldown) costs no gas. When the RPC rate-limits it, the
 // keeper waits twice as long before each next pass, up to 10 minutes.
@@ -41,6 +41,7 @@ const DRY = process.env.DRY_RUN === "1";
 const ONCE = process.env.ONCE === "1";
 const TICK_MS = Number(process.env.TICK_S || 20) * 1000;
 const MAX_GAP = Number(process.env.MAX_ORACLE_GAP || 0.005);
+const HOLD_PULL_MS = 10 * 60_000; // how long a closing vault's open positions hold back its USDC
 const MIN_SEED = Number(process.env.MIN_SEED_HYPE || 0.005);
 // Refusals that only mean "not now": the keeper tries again on a later pass.
 const NOT_NOW = new Set(["NothingToDo", "Settling", "Cooldown", "IsPaused", "NotOpen", "NotEmptyYet", "IsDead"]);
@@ -149,6 +150,7 @@ async function main() {
 
   const backoff = new Map(); // "vault:asset" -> { until, misses }
   const pending = new Map(); // "vault:asset" -> szi before the order we sent
+  const closingSince = new Map(); // vault -> when a closing vault was first seen holding positions
 
   let pause = TICK_MS;
   for (;;) {
@@ -181,19 +183,14 @@ async function main() {
           await tryCall(`${sym} settle`, v.settle);
         }
         // 2. move $1 or more stranded on the Core spot account back to perp (a wind-down can't finish
-        //    while it is there), then bring USDC home (all of it while winding down or dead)
+        //    while it is there)
         await tryCall(`${sym} sweepSpot`, v.sweepSpot);
         const winding = await v.winding();
-        if (winding || dead || (await v.unfunded()) > 0n) {
-          const hype = await seedLeft(va);
-          if (hype < MIN_SEED) log(`  warning: ${sym} has ${hype} HYPE left on HyperCore to pay for transfers home; anyone can top it up with seed()`);
-          await tryCall(`${sym} pullFromCore`, v.pullFromCore);
-        }
-        // 3. finish a wind-down, or share out what a dead vault brought back
-        if (winding) await tryCall(`${sym} finishWindDown`, v.finishWindDown);
-        if (dead) await tryCall(`${sym} finishDeath`, v.finishDeath);
+        const closing = winding || dead;
 
-        // 4. rebalance every market the trader (or any of a basket's traders) or the vault holds
+        // 3. rebalance every market the trader (or any of a basket's traders) or the vault holds. This
+        //    comes before bringing USDC home: a transfer makes the vault refuse orders for a while, and
+        //    taking the margin first would leave the same positions on less money.
         const traders = basket ? [...(await v.members())[0]] : [await v.trader()];
         const books = await Promise.all([va, ...traders].map(positions));
         const mine = books[0];
@@ -225,6 +222,21 @@ async function main() {
           const rc = await tryCall(`${sym} rebalance ${coin}`, v.rebalance, asset);
           if (rc) pending.set(key, szi);
         }
+
+        // 4. bring USDC home: what redemptions are owed, or everything while winding down or dead. A vault
+        //    that is closing first gets its positions closed, unless one stays open for HOLD_PULL_MS.
+        const held = closing && mine.size > 0;
+        if (!held) closingSince.delete(va);
+        else if (!closingSince.has(va)) closingSince.set(va, Date.now());
+        const wait = held && Date.now() - closingSince.get(va) < HOLD_PULL_MS;
+        if (!wait && (closing || (await v.unfunded()) > 0n)) {
+          const hype = await seedLeft(va);
+          if (hype < MIN_SEED) log(`  warning: ${sym} has ${hype} HYPE left on HyperCore to pay for transfers home; anyone can top it up with seed()`);
+          await tryCall(`${sym} pullFromCore`, v.pullFromCore);
+        }
+        // 5. finish a wind-down, or share out what a dead vault brought back
+        if (winding) await tryCall(`${sym} finishWindDown`, v.finishWindDown);
+        if (dead) await tryCall(`${sym} finishDeath`, v.finishDeath);
       }
       pause = TICK_MS;
     } catch (e) {

@@ -104,9 +104,10 @@ What it confirmed:
 Every vault call is permissionless, but somebody has to make them. [`scripts/keeper.js`](../scripts/keeper.js) (`npm run keeper`) walks the factory's vaults on a loop. For each open one it:
 
 1. settles the current epoch if it has requests;
-2. moves $1 or more stranded on the Core spot account back to perp (a wind-down can't finish while it is there), brings USDC back when redeemers are owed more than the vault holds, or everything while winding down or dead, and warns when the vault's HYPE seed, which pays for each transfer home, runs low;
-3. finishes a wind-down, or a dead vault's payout (`finishDeath()`), once the HyperCore account is empty;
-4. rebalances every market the trader or the vault holds.
+2. moves $1 or more stranded on the Core spot account back to perp (a wind-down can't finish while it is there);
+3. rebalances every market the trader or the vault holds;
+4. brings USDC back when redeemers are owed more than the vault holds, or everything while winding down or dead, and warns when the vault's HYPE seed, which pays for each transfer home, runs low. A vault that is closing gets its positions closed first, so they are never carried on only part of its money; if one can't be closed, the USDC is brought back after 10 minutes anyway. `pullFromCore()` stays open to everyone, so someone else can still call it earlier;
+5. finishes a wind-down, or a dead vault's payout (`finishDeath()`), once the HyperCore account is empty.
 
 Each call is simulated first and only sent if it would go through. HyperCore silently rejects orders priced too far from the oracle, so the keeper skips a market whose mark is more than 0.5% from its oracle, and backs off a market whose last order didn't change the position. `DRY_RUN=1` logs without sending; mainnet needs `ALLOW_MAINNET=1`. The keeper wallet only pays gas and can't move anyone's funds.
 
