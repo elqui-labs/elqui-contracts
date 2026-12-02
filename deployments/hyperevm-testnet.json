@@ -6,7 +6,9 @@
   "deployedAt": "2026-12-01T05:14:00.951Z",
   "contracts": {
     "MirrorVaultImplementation": "0xEcF3857b307a455C6877d3565E5c36536996E771",
-    "ElquiFactory": "0xd2ED616be2c63A240AeCc581df00C409d79dA8FA"
+    "ElquiFactory": "0xd2ED616be2c63A240AeCc581df00C409d79dA8FA",
+    "BasketVaultImplementation": "0xebC5E248C71Fd080F9A1Ac1C86cAd4fB6f6b48c2",
+    "BasketFactory": "0x675Dc07c36E0fDC8CdAf98B51116c3a982b3b508"
   },
   "settings": {
     "usdc": "0x2B3370eE501B4a559b57D449569354196457D8Ab",
@@ -48,5 +50,10 @@
       "MirrorVaultImplementation": "0x4Ac04E76681309c67C95F797748b65f249Ee3384",
       "note": "Before the deposit cap. Runs 1-2 and scenarios 1-3 of 2026-11-30 used it."
     }
-  ]
+  ],
+  "baskets": {
+    "commit": "8a511d2f0298f6620559833422ba742fe22b0a1f",
+    "deployer": "0x301990c0fa295a0749e6cfa8C4C6C95983b123dA",
+    "deployedAt": "2026-12-02T04:09:04.177Z"
+  }
 }
