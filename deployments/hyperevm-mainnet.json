@@ -6,7 +6,9 @@
   "deployedAt": "2026-12-01T09:27:03.515Z",
   "contracts": {
     "MirrorVaultImplementation": "0xE86E482E0D2176ba23EA00e571740c787A1249eb",
-    "ElquiFactory": "0x1B4AEE7bDBdAab6eb9f0AE542FcbC7B6Aa02906e"
+    "ElquiFactory": "0x1B4AEE7bDBdAab6eb9f0AE542FcbC7B6Aa02906e",
+    "BasketVaultImplementation": "0xD5D8FAbEF277C1aFA88349cdf41DaA52224efea0",
+    "BasketFactory": "0xe825a7Cc523Bf6334BA32B9523654B83cFe593b6"
   },
   "settings": {
     "usdc": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
@@ -21,5 +23,10 @@
       "BTC": 0,
       "ETH": 1
     }
+  },
+  "baskets": {
+    "commit": "904c34db4e3351a39e3901b12500c737a7b32bff",
+    "deployer": "0x840beCA6B4F24F7966e846787E27cb70aB84C2F8",
+    "deployedAt": "2026-12-02T10:00:03.549Z"
   }
 }

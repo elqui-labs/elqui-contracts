@@ -19,8 +19,13 @@
 
 In total 19.94 of 20.00 USDC came back: the 0.3% exit fee plus trading costs. Supply and owed both ended at zero.
 
-## Not done yet
+## Through the app, with the keeper
 
-- The testnet keeper on the VPS reads the deployment file it was installed with. It walks baskets only after the server is updated with this file.
-- No basket has been minted through the app's Baskets page with a browser wallet yet.
-- Mainnet has no BasketFactory.
+Later the same day a basket went from creation to a full exit on testnet.elqui.io with a browser wallet, settled and traded only by the testnet keeper:
+
+1. "Create and mint" on the Baskets page sent create, seed, approve and deposit: `$UJIAPP` (`0x722da23047d2a52b2a599d54dca10d6c629f8b00`), two testnet accounts at 50% each, 14 USDC.
+2. The keeper settled and sent one ETH order: the target was −0.0347 ETH and the basket held −0.0348 ETH. The BTC target was under the $11 minimum and was left alone.
+3. Redeemed half: 6.96 USDC came back and the keeper cut the position to −0.0173 ETH. One order failed on an RPC error first and went out 46 seconds later; the keeper has retried that read since commit `a907ba9`.
+4. Redeemed the rest: the keeper closed ETH, brought the USDC home and finished the wind-down. 6.97 USDC came back.
+
+In total 13.94 of 14.00 USDC came back. Supply, owed and the vault's USDC all ended at zero.
