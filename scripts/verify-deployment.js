@@ -2,7 +2,8 @@
 //   - the code at each address is exactly what this checkout compiles to (immutables aside, which
 //     are checked separately against the record);
 //   - the factory's settings match deployments/<network>.json;
-//   - every token the factory made is a plain clone of that implementation;
+//   - the basket factory, when there is one, takes its settings from that factory;
+//   - every token the factories made is a plain clone of its implementation;
 //   - on mainnet, deposits go through Circle's CoreDepositWallet and the guardian is a Safe that
 //     needs at least two signatures.
 //
@@ -60,7 +61,11 @@ async function main() {
   console.log("\ncode");
   const implAddr = dep.contracts.MirrorVaultImplementation;
   const factoryAddr = dep.contracts.ElquiFactory;
-  for (const [name, addr] of [["MirrorVault", implAddr], ["ElquiFactory", factoryAddr]]) {
+  const basketImpl = dep.contracts.BasketVaultImplementation;
+  const basketAddr = dep.contracts.BasketFactory;
+  const recorded = [["MirrorVault", implAddr], ["ElquiFactory", factoryAddr]];
+  if (basketAddr) recorded.push(["BasketVault", basketImpl], ["BasketFactory", basketAddr]);
+  for (const [name, addr] of recorded) {
     const code = await ethers.provider.getCode(addr);
     if (code === "0x") { bad(`${name} ${addr} has no code`); continue; }
     const { deployed, expected } = await masked(name, code);
@@ -91,17 +96,29 @@ async function main() {
     check(threshold >= 2, `mainnet guardian is a Safe needing ${threshold || "?"} signatures (at least 2)`);
   }
 
+  const checkTokens = async (factory, address, impl, vaultName) => {
+    const n = Number(await factory.vaultCount());
+    const clone = `0x363d3d373d3d3d363d73${impl.slice(2).toLowerCase()}5af43d82803e903d91602b57fd5bf3`;
+    for (let i = 0; i < n; i++) {
+      const v = await factory.allVaults(i);
+      const vault = await ethers.getContractAt(vaultName, v);
+      const isClone = (await ethers.provider.getCode(v)).toLowerCase() === clone;
+      const mine = same(await vault.factory(), address);
+      check(isClone && mine, `${await vault.symbol()} ${v} ${isClone && mine ? "is a clone of the implementation, made by this factory" : "is NOT a plain clone of this factory's implementation"}`);
+    }
+    if (n === 0) console.log("  none yet");
+  };
+
   console.log("\ntokens");
-  const n = Number(await f.vaultCount());
-  const clone = `0x363d3d373d3d3d363d73${implAddr.slice(2).toLowerCase()}5af43d82803e903d91602b57fd5bf3`;
-  for (let i = 0; i < n; i++) {
-    const v = await f.allVaults(i);
-    const vault = await ethers.getContractAt("MirrorVault", v);
-    const isClone = (await ethers.provider.getCode(v)).toLowerCase() === clone;
-    const mine = same(await vault.factory(), factoryAddr);
-    check(isClone && mine, `${await vault.symbol()} ${v} ${isClone && mine ? "is a clone of the implementation, made by this factory" : "is NOT a plain clone of this factory's implementation"}`);
+  await checkTokens(f, factoryAddr, implAddr, "MirrorVault");
+
+  if (basketAddr) {
+    console.log("\nbaskets");
+    const b = await ethers.getContractAt("BasketFactory", basketAddr);
+    check(same(await b.implementation(), basketImpl), "implementation");
+    check(same(await b.parent(), factoryAddr), "settings come from the ElquiFactory above");
+    await checkTokens(b, basketAddr, basketImpl, "BasketVault");
   }
-  if (n === 0) console.log("  none yet");
 
   console.log(failed ? `\n${failed} check(s) failed.` : "\nEverything matches.");
   if (failed) process.exitCode = 1;
