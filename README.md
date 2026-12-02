@@ -22,9 +22,6 @@
 
 ELQUI makes tokens that follow Hyperliquid traders. A **trader token** is a vault on HyperEVM that holds one trader's perp positions at its own size, long or short, at 1×, 2× or 3×. A **basket** holds 2 to 10 traders' books in one token, at weights fixed when it is made. Both are ERC-20s, minted and redeemed at net asset value.
 
-> [!WARNING]
-> These contracts hold real money and have not been audited. New tokens hold at most 100 USDC, and a token can lose everything put into it. Read [Security](docs/SECURITY.md) and [the risks](https://elqui.io/risks/) first.
-
 ## Status
 
 | Part | State |
