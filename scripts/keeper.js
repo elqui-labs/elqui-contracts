@@ -109,11 +109,29 @@ async function positions(user) {
   return new Map(s.assetPositions.map(({ position: p }) => [p.coin, Number(p.szi)]));
 }
 
+// The public RPC now and then answers "latest" from a node that is a block behind: "invalid block
+// height". Reading the block again works. Only this read is retried, never a send: a transaction
+// can't go out twice. Sends are covered too, since ethers reads the latest block to price their gas.
+function retryLatestBlock(provider) {
+  const getBlock = provider.getBlock.bind(provider);
+  provider.getBlock = async (...args) => {
+    for (let i = 0; ; i++) {
+      try {
+        return await getBlock(...args);
+      } catch (e) {
+        if (i >= 4 || !/invalid block height/i.test(e.message)) throw e;
+        await sleep(500);
+      }
+    }
+  };
+}
+
 async function main() {
   const { chainId } = await ethers.provider.getNetwork();
   const mainnet = Number(chainId) === net.mainnet.chainId;
   if (!mainnet && Number(chainId) !== net.testnet.chainId) throw new Error(`Unknown chain ${chainId}.`);
   if (mainnet && process.env.ALLOW_MAINNET !== "1") throw new Error("This is mainnet. Set ALLOW_MAINNET=1 to run the keeper here.");
+  retryLatestBlock(ethers.provider);
   API = `${mainnet ? net.mainnet.api : net.testnet.api}/info`;
 
   const file = path.join(__dirname, "..", "deployments", mainnet ? "hyperevm-mainnet.json" : "hyperevm-testnet.json");
