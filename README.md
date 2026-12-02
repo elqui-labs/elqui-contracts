@@ -27,7 +27,7 @@ ELQUI makes tokens that follow Hyperliquid traders. A **trader token** is a vaul
 
 ## Status
 
-| | |
+| Part | State |
 |---|---|
 | Mainnet | Live on HyperEVM: trader tokens since 1 December 2026, baskets since 2 December 2026 |
 | Source | All four contracts verified on hyperevmscan and, as an exact match, on Sourcify |
@@ -40,7 +40,7 @@ ELQUI makes tokens that follow Hyperliquid traders. A **trader token** is a vaul
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   U[Holder] -- "deposit / redeem USDC" --> V["Vault (ERC-20)<br/>HyperEVM"]
   V -- "shares / USDC" --> U
   V -- "USDC through Circle's CoreDepositWallet" --> C["Vault's perp account<br/>HyperCore"]
