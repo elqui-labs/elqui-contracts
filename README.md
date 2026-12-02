@@ -104,6 +104,16 @@ npm run verify:mainnet
 
 `verify:mainnet` checks that the code at every address above is exactly what this repository compiles to, that the settings match the record, that every token is a plain clone, and that the guardian is a Safe needing at least two signatures.
 
+## ELQ, the project token
+
+| Detail | Value |
+|---|---|
+| Ticker | ELQ |
+| Launch venue | Montra, on Elysium, a separate network from HyperEVM |
+| Contract address | Not launched yet |
+
+The contracts in this repository don't use ELQ, and it is not a trader token. Its official address is posted in three places, and they must match: here, at [elqui.io/token](https://elqui.io/token/) and in the footer of [elqui.io](https://elqui.io). Any other token called ELQ is not ours, whatever network it is on.
+
 ## Repository
 
 | Path | What it is |
