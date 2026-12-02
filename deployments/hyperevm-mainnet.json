@@ -18,10 +18,13 @@
     "guardian": "0xA1B05b811327fA4a65B9516380B2f26BEEd1b8af",
     "defaultDepositCapUsdc": "100.0",
     "exitFeeBps": 30,
-    "maxLeverage": 5,
+    "maxLeverage": 3,
     "allowedMarkets": {
       "BTC": 0,
-      "ETH": 1
+      "ETH": 1,
+      "SOL": 5,
+      "HYPE": 159,
+      "ZEC": 214
     }
   },
   "baskets": {

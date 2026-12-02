@@ -16,7 +16,7 @@ Deployed 2026-12-01. Full record: [deployments/mainnet-2026-12-01.md](deployment
 | MirrorVault implementation | [`0xE86E482E0D2176ba23EA00e571740c787A1249eb`](https://hyperevmscan.io/address/0xE86E482E0D2176ba23EA00e571740c787A1249eb) |
 | Guardian (Safe, 2 of 3) | [`0xA1B05b811327fA4a65B9516380B2f26BEEd1b8af`](https://hyperevmscan.io/address/0xA1B05b811327fA4a65B9516380B2f26BEEd1b8af) |
 
-Settings: deposits go to HyperCore through Circle's CoreDepositWallet, 0.3% exit fee, at most 5x leverage, BTC and ETH markets, 0.05 HYPE opens a new token. The contracts can't be upgraded.
+Settings: deposits go to HyperCore through Circle's CoreDepositWallet, 0.3% exit fee, at most 3x leverage in any one market, BTC, ETH, SOL, HYPE and ZEC markets, 0.05 HYPE opens a new token. The contracts can't be upgraded.
 
 ## Contents
 

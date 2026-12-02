@@ -136,7 +136,7 @@ On testnet, Circle's CoreDepositWallet only credits recipients that have signed 
 - each market in `ALLOWED_MARKETS` exists and isn't delisted. Indices differ from testnet (mainnet BTC 0, ETH 1);
 - `deployments/hyperevm-mainnet.json` doesn't exist yet.
 
-After deploying it reads every setting back from the factory before writing the record. Defaults are for a first canary: 100 USDC cap per vault, 0.3% exit fee, 5× leverage limit, BTC and ETH.
+After deploying it reads every setting back from the factory before writing the record. Defaults are for a first canary: 100 USDC cap per vault, 0.3% exit fee, 5× leverage limit, BTC and ETH. What mainnet has now is in `deployments/hyperevm-mainnet.json`.
 
 ```sh
 npx hardhat run scripts/deploy-mainnet.js --network hyperevm                    # preview

@@ -195,7 +195,7 @@ HyperCore normally clears an account's debt when it liquidates it, so this needs
 ### Low and info
 
 - **R3. Settle timing.** Whoever has a request in the current epoch can keep a settle from happening by dropping $1 on the vault's Core spot account and calling `sweepSpot()` every 10 seconds, then let it through when the price suits them. Anyone else can settle in between, each $1 goes to the holders, and the price can't be known in advance, so it costs more than it can make at the planned deposit caps. Watch for it.
-- **R4. The trader can trade against its followers.** The trader sees each vault that follows it and its size. It can open a position, let the vaults follow, then close into their orders. The allowed markets (BTC and ETH, where these orders are tiny next to the book) and the deposit caps keep this small. It is stated on the risks page.
+- **R4. The trader can trade against its followers.** The trader sees each vault that follows it and its size. It can open a position, let the vaults follow, then close into their orders. The allowed markets (BTC and ETH, where these orders are tiny next to the book) and the deposit caps keep this small. It is stated on the risks page. Since 2 December 2026 mainnet also allows SOL, HYPE and ZEC, whose order books are thinner, with a leverage limit of 3× per market.
 - **R5. A sliver kept through a wind-down gets the dust.** Under $1 on the perp account and under $1 on spot can stay behind after a wind-down (I2). Whoever kept a sliver of shares through it can redeem that dust later.
 
 ### Fuzzing again
