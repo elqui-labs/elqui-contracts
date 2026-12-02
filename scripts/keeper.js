@@ -2,14 +2,14 @@
 //
 //   npx hardhat run scripts/keeper.js --network hyperevmTestnet
 //
-// Every tick it walks the factory's vaults and, for each open one:
+// Every tick it walks the factory's vaults, and the basket factory's if there is one, and for each open one:
 //   1. settles the current epoch if it has requests;
 //   2. moves USDC stranded on the Core spot account back to perp, brings USDC back from HyperCore
 //      when redeemers are owed more than the vault holds, or
 //      everything while it winds down or is dead, and warns when the vault's HYPE seed, which pays
 //      HyperCore's fee for each of these transfers, is running low;
 //   3. finishes a wind-down, or a dead vault's payout, once the HyperCore account is empty;
-//   4. rebalances every market the trader or the vault holds.
+//   4. rebalances every market the trader (every trader, in a basket) or the vault holds.
 // Each call is simulated first and only sent if it would go through, so a call the vault refuses
 // (nothing to do, money in flight, order cooldown) costs no gas. When the RPC rate-limits it, the
 // keeper waits twice as long before each next pass, up to 10 minutes.
@@ -23,7 +23,7 @@
 //   DRY_RUN=1       simulate and log, send nothing
 //   ONCE=1          one pass, then exit
 //   TICK_S          seconds between passes (default 20)
-//   VAULTS          comma-separated vault addresses (default: every vault of the factory)
+//   VAULTS          comma-separated vault addresses (default: every vault of both factories)
 //   MAX_ORACLE_GAP  largest mark/oracle gap to trade at (default 0.005 = 0.5%)
 //   MIN_SEED_HYPE   warn when a vault holds less HYPE than this on HyperCore (default 0.005)
 //   ALLOW_MAINNET=1 required to run on HyperEVM mainnet
@@ -121,9 +121,13 @@ async function main() {
   const signer = process.env.KEEPER_KEY ? new ethers.Wallet(process.env.KEEPER_KEY, ethers.provider) : (await ethers.getSigners())[0];
   if (!signer) throw new Error("Set KEEPER_KEY or DEPLOYER_KEY.");
   const factory = await ethers.getContractAt("ElquiFactory", dep.contracts.ElquiFactory, signer);
+  const basketFactory = dep.contracts.BasketFactory
+    ? await ethers.getContractAt("BasketFactory", dep.contracts.BasketFactory, signer)
+    : null;
   VAULT_IFACE = (await ethers.getContractFactory("MirrorVault")).interface;
 
-  log(`keeper ${signer.address} on ${mainnet ? "mainnet" : "testnet"}, factory ${dep.contracts.ElquiFactory}${DRY ? ", DRY RUN" : ""}`);
+  log(`keeper ${signer.address} on ${mainnet ? "mainnet" : "testnet"}, factory ${dep.contracts.ElquiFactory}${basketFactory ? `, baskets ${dep.contracts.BasketFactory}` : ""}${DRY ? ", DRY RUN" : ""}`);
+  const all = async (f) => Promise.all(Array.from({ length: Number(await f.vaultCount()) }, (_, i) => f.allVaults(i)));
 
   const backoff = new Map(); // "vault:asset" -> { until, misses }
   const pending = new Map(); // "vault:asset" -> szi before the order we sent
@@ -138,12 +142,14 @@ async function main() {
       const index = new Map(meta.universe.map((u, i) => [u.name, i]));
       const gap = new Map(meta.universe.map((u, i) => [u.name, Number(ctxs[i].markPx) / Number(ctxs[i].oraclePx) - 1]));
 
+      const basketSet = new Set(basketFactory ? (await all(basketFactory)).map((a) => a.toLowerCase()) : []);
       const list = process.env.VAULTS
         ? process.env.VAULTS.split(",").map((a) => a.trim())
-        : await Promise.all(Array.from({ length: Number(await factory.vaultCount()) }, (_, i) => factory.allVaults(i)));
+        : [...(await all(factory)), ...basketSet];
 
       for (const va of list) {
-        const v = await ethers.getContractAt("MirrorVault", va, signer);
+        const basket = basketSet.has(va.toLowerCase());
+        const v = await ethers.getContractAt(basket ? "BasketVault" : "MirrorVault", va, signer);
         if (!(await v.open())) continue;
         const dead = await v.dead();
         // A dead vault that has already shared out what came back needs nothing more.
@@ -169,9 +175,11 @@ async function main() {
         if (winding) await tryCall(`${sym} finishWindDown`, v.finishWindDown);
         if (dead) await tryCall(`${sym} finishDeath`, v.finishDeath);
 
-        // 4. rebalance every market the trader or the vault holds
-        const [mine, theirs] = await Promise.all([positions(va), positions(await v.trader())]);
-        for (const coin of new Set([...mine.keys(), ...theirs.keys()])) {
+        // 4. rebalance every market the trader (or any of a basket's traders) or the vault holds
+        const traders = basket ? [...(await v.members())[0]] : [await v.trader()];
+        const books = await Promise.all([va, ...traders].map(positions));
+        const mine = books[0];
+        for (const coin of new Set(books.flatMap((b) => [...b.keys()]))) {
           const asset = index.get(coin);
           if (asset === undefined) continue;
           const key = `${va}:${asset}`;
