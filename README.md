@@ -110,7 +110,7 @@ npm run verify:mainnet
 |---|---|
 | Ticker | ELQ |
 | Launch venue | Montra, on Elysium, a separate network from HyperEVM |
-| Contract address | Not launched yet |
+| Contract address | [`0x370f120973aee2c13bff7a5863adc0bbef8300b8`](https://montramarkets.xyz/token/0x370f120973aee2c13bff7a5863adc0bbef8300b8) |
 
 The contracts in this repository don't use ELQ, and it is not a trader token. Its official address is posted in three places, and they must match: here, at [elqui.io/token](https://elqui.io/token/) and in the footer of [elqui.io](https://elqui.io). Any other token called ELQ is not ours, whatever network it is on.
 
