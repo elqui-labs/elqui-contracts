@@ -1,6 +1,6 @@
 # Security review: MirrorVault and ElquiFactory
 
-Internal review, 2026-11-30, of the contracts at commit `9757008` (deposit cap, exit fee, leverage limit). It is not an audit. An independent audit is still needed before mainnet.
+Internal review, 2026-11-30, of the contracts at commit `9757008` (deposit cap, exit fee, leverage limit). It is not an audit. No independent audit has been done. `BasketVault` and `BasketFactory` came later and are not covered here.
 
 Scope: [`MirrorVault.sol`](../contracts/MirrorVault.sol), [`ElquiFactory.sol`](../contracts/ElquiFactory.sol), [`HyperCore.sol`](../contracts/hypercore/HyperCore.sol). [`TestnetBridge`](../contracts/test/TestnetBridge.sol) is test-only and out of scope; it must never be the deposit wallet on mainnet.
 

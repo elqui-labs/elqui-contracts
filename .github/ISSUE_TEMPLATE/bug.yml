@@ -1,0 +1,21 @@
+name: Bug or question
+description: Something in the contracts, scripts or docs is wrong or unclear.
+body:
+  - type: markdown
+    attributes:
+      value: Do not report vulnerabilities here. See the security policy. Never post a private key or seed phrase.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong or unclear?
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where?
+      description: File and line, or contract address, network and transaction hash.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce

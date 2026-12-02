@@ -1,50 +1,64 @@
 # User guide
 
-> Nothing in this guide works yet. It describes how ELQUI is meant to work so the contracts and the app can be built against it. Each section will gain real steps and screenshots when the feature ships.
+How to use ELQUI at [elqui.io](https://elqui.io/app/). It runs on HyperEVM mainnet with real money, and the contracts have not been audited. Read [the risks](https://elqui.io/risks/) first. The same app with test money is at [testnet.elqui.io](https://testnet.elqui.io/app/).
 
-## 1. Connect a wallet
+## 1. What you need
 
-Planned. You connect an EVM wallet on HyperEVM (chain ID 999). Connecting only signs a message and costs nothing.
+- A browser wallet such as MetaMask or Rabby. On a phone, open the app from the browser inside the wallet.
+- A little HYPE on HyperEVM (chain ID 999) for gas.
+- USDC on HyperEVM, `0xb88339CB7199b77E23DB6E890353E22632Ba630f`. The smallest deposit is 10 USDC.
+
+Reading the app needs no wallet. Your wallet signs every step; the app never sees a key and asks you to approve only the amount of each deposit.
 
 ## 2. Find a trader
 
-Planned. Paste any public Hyperliquid address, or pick one from the list. The page shows the wallet's 30-day return and PnL, leverage, green days, account value and open positions, all read from Hyperliquid.
+Paste any public Hyperliquid address, or pick one from the list. The page shows the wallet's return, account value, leverage, open positions and recent fills, read from Hyperliquid. The trader does not sign up and is not told: their positions are already public.
 
-The trader does not sign up and is not told. Their positions are already public on Hyperliquid.
+Vaults trade BTC, ETH, SOL, HYPE and ZEC only. A trader's positions in any other market are not followed.
 
-## 3. Seed a new trader token
+## 3. Trader tokens
 
-Planned. If no one has tracked the wallet yet, its token starts in seeding. It opens once 1 HYPE is deposited in total. Anyone can add to the seed, and early seeders collect points.
+Each trader can have six tokens:
 
-## 4. Buy a trader token
-
-Planned. Each trader has six tokens:
-
-| Token | Moves |
+| Token | Follows |
 |---|---|
-| `$TICKER+1` | with the trader's book |
-| `$TICKER+2` | twice as far as the trader |
+| `$TICKER+1` | the trader's book, dollar for dollar |
+| `$TICKER+2` | twice as far |
 | `$TICKER+3` | three times as far |
 | `$TICKER-1` | the opposite way |
-| `$TICKER-2` | twice as far the opposite way |
-| `$TICKER-3` | three times as far the opposite way |
+| `$TICKER-2` | twice as far, the opposite way |
+| `$TICKER-3` | three times as far, the opposite way |
 
-You mint at net asset value. There is no margin to manage, and the most you can lose is what you put in.
+In any one market a vault holds at most 3 times its value. When the trader's leverage times the token's level asks for more, the token holds less than its level suggests.
 
-## 5. Sell (redeem)
+**The first to mint makes the token.** If nobody has made it yet, making it costs a 0.05 HYPE seed, which opens the vault's account on HyperCore. The seed isn't paid back.
 
-Planned. Redeem at net asset value at any time.
+## 4. Baskets
 
-## 6. Head to head
+Put 2 to 10 wallets in one token and set each weight (at least 1%, adding up to 100%). One vault holds them all, so where their positions disagree, they cancel out. Baskets are long, at 1×. Wallets and weights can never change once the basket exists.
 
-Planned. Pick two traders. You go long the first and short the second in one position, so you gain when the first beats the second and lose when it trails.
+## 5. Head to head
 
-## 7. Baskets
+Compare two traders, then hold one token long the first and another short the second. Together they gain when the first beats the second, whichever way the market moves.
 
-Planned. Put several wallets in one token and set each weight. Publish the basket so others can buy it, or keep it as a private vault.
+## 6. Deposit
+
+1. **Request.** Deposit USDC into a token. It waits in the vault.
+2. **Settle.** Prices every waiting request at the vault's value. The keeper usually does it within a minute; anyone can.
+3. **Claim.** Collect your shares.
+
+A new token holds at most 100 USDC. A deposit that would go past the cap is refused.
+
+## 7. Redeem
+
+1. **Request.** Lock the shares you want to redeem.
+2. **Settle.** Your price is set then, not when you ask. 0.3% stays in the vault, to pay for shrinking its positions.
+3. **Claim.** Collect your USDC. It can take a while: money held as margin comes back from HyperCore only after the positions shrink.
+
+When everyone leaves, the vault closes every position and the last holders share what actually comes back, after trading fees and price moves. No exit fee is taken then.
 
 ## Risks
 
-- Traders lose money. A trader token loses with them, and leveraged tokens lose faster.
-- The mirror vault opens positions after the trader does, at different prices. Results will not match the source wallet exactly.
-- Contracts can have bugs. See [SECURITY.md](SECURITY.md) for what has and has not been reviewed.
+- Traders lose money. A token loses with them, and leveraged tokens lose faster. You can lose everything you put in, never more.
+- The vault trades after the trader, at its own prices, skips small changes and rounds to whole lots. Results will not match the trader exactly.
+- Contracts can have bugs, and these can't be patched in place. See [SECURITY.md](SECURITY.md) for what has and has not been reviewed.
