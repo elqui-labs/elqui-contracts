@@ -8,7 +8,7 @@ This repository holds the smart contracts, their tests, the deployment records a
 
 ## Mainnet (HyperEVM, chain 999)
 
-Trader tokens deployed 2026-12-01 ([record](deployments/mainnet-2026-12-01.md)), baskets 2026-12-02 ([record](deployments/mainnet-baskets-2026-12-02.md)). Every contract ELQUI runs on mainnet is in this table, with its source.
+Trader tokens deployed 2026-12-01 ([record](deployments/mainnet-2026-12-01.md)), baskets 2026-12-02 ([record](deployments/mainnet-baskets-2026-12-02.md)). Every contract ELQUI runs on mainnet is in this table, with its source. The source of all four ELQUI contracts is verified on [hyperevmscan](https://hyperevmscan.io/address/0x1B4AEE7bDBdAab6eb9f0AE542FcbC7B6Aa02906e#code) and, as an exact match, on [Sourcify](https://repo.sourcify.dev/999/0x1B4AEE7bDBdAab6eb9f0AE542FcbC7B6Aa02906e).
 
 | Contract | Source | Address |
 |---|---|---|
