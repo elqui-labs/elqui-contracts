@@ -53,10 +53,10 @@ async function main() {
 
   try {
     const recorded = dep.commit.replace(/-dirty$/, "");
-    const drift = execSync(`git diff --name-only ${recorded} -- contracts`).toString().trim();
+    const drift = execSync(`git diff --name-only ${recorded} -- contracts`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
     if (dep.commit.endsWith("-dirty")) console.log("  note  the record says the contracts had uncommitted changes when deployed");
     if (drift) console.log(`  note  contracts changed since ${recorded.slice(0, 7)}; the code check below compares with this checkout\n        (${drift.split("\n").join(", ")})`);
-  } catch { console.log("  note  couldn't compare with the recorded commit"); }
+  } catch { console.log("  note  that commit isn't in this repository; the code check below compares with this checkout"); }
 
   console.log("\ncode");
   const implAddr = dep.contracts.MirrorVaultImplementation;
